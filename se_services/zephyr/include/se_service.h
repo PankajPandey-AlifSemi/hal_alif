@@ -298,6 +298,33 @@ int se_service_boot_reset_soc(void);
 int se_service_boot_reset_cpu(uint32_t cpu_id);
 
 /**
+ * @brief Request SE to release a CPU that is not running.
+ *
+ * Does not load an image or set the boot address. Program the address
+ * with se_service_boot_cpu() first. If the CPU is already running,
+ * se_service_boot_reset_cpu() must stop it before this call.
+ *
+ * @param cpu_id Identifier of the CPU to release.
+ * @retval 0 Success.
+ * @retval -EAGAIN Operation timed out. Retry after a delay.
+ * @retval -EBUSY SE is busy. Retry after a delay.
+ * @return Positive error code returned by SE for a failed service request.
+ */
+int se_service_boot_release_cpu(uint32_t cpu_id);
+
+/**
+ * @brief Power SRAM0, SRAM1, or MRAM through the SE.
+ *
+ * @param memory_request POWER_MEM_* bits. Isolation bits left clear
+ * keep the bank accessible.
+ * @retval 0 Success.
+ * @retval -EAGAIN Operation timed out. Retry after a delay.
+ * @retval -EBUSY SE is busy. Retry after a delay.
+ * @return Positive error code returned by SE for a failed service request.
+ */
+int se_service_power_memory(uint32_t memory_request);
+
+/**
  * @brief Update the ALIF STOC using the provided image.
  *
  * @param img_addr Pointer to the image data.

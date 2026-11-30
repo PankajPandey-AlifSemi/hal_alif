@@ -319,6 +319,7 @@ typedef union {
 	process_toc_entry_svc_t process_toc_entry_svc_d;
 	otp_data_t otp_svc_d;
 	boot_cpu_svc_t boot_cpu_svc_d;
+	mem_power_config_request_svc_t mem_power_d;
 	power_setting_svc_t power_setting_svc_d;
 	lp_cmp_configure_svc_t lp_cmp_configure_svc_d;
 	clock_setting_svc_t clock_setting_svc_d;
@@ -1609,8 +1610,8 @@ int se_service_boot_reset_soc(void)
 					SERVICE_BOOT_RESET_SOC;
 
 	while (i < MAX_TRIES) {
-		err = send_msg_to_se((uint32_t *)&se_service_all_svc_d.service_header,
-				     sizeof(se_service_all_svc_d.service_header), SERVICE_TIMEOUT);
+		err = send_msg_to_se((uint32_t *)&se_service_all_svc_d.cpu_reboot_d,
+				     sizeof(se_service_all_svc_d.cpu_reboot_d), SERVICE_TIMEOUT);
 		if (!err) {
 			break;
 		}
@@ -1666,6 +1667,79 @@ int se_service_boot_reset_cpu(uint32_t cpu_id)
 		LOG_ERR("received response error = %d\n", resp_err);
 		return resp_err;
 	}
+	return 0;
+}
+
+int se_service_power_memory(uint32_t memory_request)
+{
+	int err, resp_err = -1;
+
+	err = se_service_ensure_ready();
+	if (err) {
+		return err;
+	}
+
+	err = k_mutex_lock(&svc_mutex, K_MSEC(MUTEX_TIMEOUT));
+	if (err) {
+		LOG_ERR("Unable to lock mutex (error = %d)\n", err);
+		return err;
+	}
+
+	memset(&se_service_all_svc_d, 0, sizeof(se_service_all_svc_d));
+	se_service_all_svc_d.mem_power_d.header.hdr_service_id =
+		SERVICE_POWER_MEMORY_POWER_REQ_ID;
+	se_service_all_svc_d.mem_power_d.send_memory_power = memory_request;
+
+	err = send_msg_to_se((uint32_t *)&se_service_all_svc_d.mem_power_d,
+			     sizeof(se_service_all_svc_d.mem_power_d), SERVICE_TIMEOUT);
+	resp_err = se_service_all_svc_d.mem_power_d.resp_error_code;
+	k_mutex_unlock(&svc_mutex);
+
+	if (err) {
+		LOG_ERR("SE memory power failed with %d\n", err);
+		return err;
+	}
+	if (resp_err) {
+		LOG_ERR("SE memory power response error = %d\n", resp_err);
+		return resp_err;
+	}
+
+	return 0;
+}
+
+int se_service_boot_release_cpu(uint32_t cpu_id)
+{
+	int err, resp_err = -1;
+
+	err = se_service_ensure_ready();
+	if (err) {
+		return err;
+	}
+
+	err = k_mutex_lock(&svc_mutex, K_MSEC(MUTEX_TIMEOUT));
+	if (err) {
+		LOG_ERR("Unable to lock mutex (error = %d)\n", err);
+		return err;
+	}
+
+	memset(&se_service_all_svc_d, 0, sizeof(se_service_all_svc_d));
+	se_service_all_svc_d.cpu_reboot_d.header.hdr_service_id = SERVICE_BOOT_RELEASE_CPU;
+	se_service_all_svc_d.cpu_reboot_d.send_cpu_id = cpu_id;
+
+	err = send_msg_to_se((uint32_t *)&se_service_all_svc_d.cpu_reboot_d,
+			     sizeof(se_service_all_svc_d.cpu_reboot_d), SERVICE_TIMEOUT);
+	resp_err = se_service_all_svc_d.cpu_reboot_d.resp_error_code;
+	k_mutex_unlock(&svc_mutex);
+
+	if (err) {
+		LOG_ERR("SE release CPU failed with %d\n", err);
+		return err;
+	}
+	if (resp_err) {
+		LOG_ERR("SE release CPU response error = %d\n", resp_err);
+		return resp_err;
+	}
+
 	return 0;
 }
 
